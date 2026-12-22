@@ -8,8 +8,9 @@ ENV NEXT_TELEMETRY_DISABLED=1 KITE_RUNTIME=node
 # a fallback for platforms without one.
 FROM base AS deps
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
-COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts && npm rebuild better-sqlite3
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY deploy/cloudflare-email-relay/package.json ./deploy/cloudflare-email-relay/package.json
+RUN npm install -g pnpm@10.34.10 && pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild better-sqlite3
 
 FROM deps AS build
 COPY . .
@@ -20,12 +21,13 @@ ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY
 # the bundles at build time; the runtime stage needs neither VERSION nor scripts/build-version.mjs.
 ARG KITE_BUILD_COMMIT=
 ENV KITE_BUILD_COMMIT=$KITE_BUILD_COMMIT
-RUN npm run build:node && rm -rf .next-node/cache
+RUN pnpm run build:node && rm -rf .next-node/cache
 
 # Production dependencies only. The Workers toolchain arrives as transitive
 # dependencies of the Cloudflare adapter and is never loaded here, so it goes.
 FROM deps AS prod-deps
-RUN npm prune --omit=dev --ignore-scripts \
+RUN rm -rf node_modules deploy/cloudflare-email-relay/node_modules \
+	&& pnpm install --frozen-lockfile --prod --ignore-scripts && pnpm rebuild better-sqlite3 \
 	&& rm -rf node_modules/wrangler node_modules/miniflare node_modules/workerd node_modules/@cloudflare node_modules/cloudflare node_modules/@aws-sdk node_modules/esbuild node_modules/@esbuild node_modules/typescript
 
 FROM base AS runtime

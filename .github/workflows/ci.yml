@@ -20,7 +20,7 @@ jobs:
   release-version:
     # Pull requests add a changelog fragment in changelog.d instead of a release, so open pull requests
     # never conflict on VERSION or CHANGELOG.md; release/* branches must be a complete release
-    # (docs/releasing.md). The check uses only Node built-ins: no npm ci.
+    # (docs/releasing.md). The check uses only Node built-ins: no pnpm install --frozen-lockfile.
     name: Release version
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -47,7 +48,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run release:check -- "$BASE_SHA"
+        run: pnpm run release:check -- "$BASE_SHA"
 
   changes:
     # Whether the web jobs below have anything to check: a pull request that only touches the Mac app
@@ -66,6 +67,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - if: github.event_name == 'pull_request'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -83,7 +85,7 @@ jobs:
     # hour, 200 a day and 277 h of boat-large a month), so only this job uses it by
     # default: on every run whose actor rules hold below. Mission validation took a
     # median 842 s on ubuntu-latest; the Boat figure (417 s) rests on only 3 jobs,
-    # and this change's own run took 508 s with a cache-miss npm ci.
+    # and this change's own run took 508 s with a cache-miss pnpm install --frozen-lockfile.
     # Boat runs jobs of a public repo only for its allowed GitHub users and never
     # for bots (it cancels the job), so Boat is used only when the actor is in the
     # list below (the one place to edit; runs-on cannot read env), the run was not
@@ -104,26 +106,27 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      # Every job restores the same node_modules, saved right after a clean `npm ci` so
+      # Every job restores the same node_modules, saved right after a clean `pnpm install --frozen-lockfile` so
       # nothing a later step writes into it ends up in the cache.
       - name: Restore node_modules
         id: node-modules
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
       - if: steps.node-modules.outputs.cache-hit != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - if: steps.node-modules.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: ${{ steps.node-modules.outputs.cache-primary-key }}
       - name: Run the worker validation contract (e2e runs in the sharded E2E jobs)
-        run: npm run check:mission
+        run: pnpm run check:mission
         env:
           MISSION_SKIP_TASKS: build:node,test:e2e
       - name: Summarize timings and coverage
@@ -160,19 +163,20 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      # Every job restores the same node_modules, saved right after a clean `npm ci` so
+      # Every job restores the same node_modules, saved right after a clean `pnpm install --frozen-lockfile` so
       # nothing a later step writes into it ends up in the cache.
       - name: Restore node_modules
         id: node-modules
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
       - if: steps.node-modules.outputs.cache-hit != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - if: steps.node-modules.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -183,17 +187,17 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-shell-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: playwright-shell-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       # Headless runs only need the headless shell, and the runner image already has Chrome's system libraries.
       - if: steps.playwright-browser.outputs.cache-hit != 'true'
-        run: npx playwright install --only-shell chromium
+        run: pnpm exec playwright install --only-shell chromium
       - if: steps.playwright-browser.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-browser.outputs.cache-primary-key }}
       - name: Run two end-to-end slices side by side
-        run: npm run quality:timings -- test:e2e:pair
+        run: pnpm run quality:timings -- test:e2e:pair
         env:
           E2E_PAIR: ${{ matrix.shard }}/10
       - name: Summarize timings and flaky tests
@@ -240,7 +244,7 @@ jobs:
   docker-image:
     # Builds the self-hosted image with docker compose, starts it the way docs/self-hosting.md tells people to
     # (.env.docker copied from .env.docker.example) and waits for its HEALTHCHECK to report healthy. The Node build
-    # job only proves that `npm run build:node` works in a full checkout; the image's runtime stage copies selected
+    # job only proves that `pnpm run build:node` works in a full checkout; the image's runtime stage copies selected
     # paths, so something the started server still needs from the checkout (#554: next.config.ts importing a build
     # script) only fails here. A pull request that changes none of the files in DOCKER_PATHS
     # (scripts/changed-areas.mjs) skips it; pushes and dispatches always run it. GitHub-hosted: Boat runners are not
@@ -314,26 +318,27 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      # Every job restores the same node_modules, saved right after a clean `npm ci` so
+      # Every job restores the same node_modules, saved right after a clean `pnpm install --frozen-lockfile` so
       # nothing a later step writes into it ends up in the cache.
       - name: Restore node_modules
         id: node-modules
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
       - if: steps.node-modules.outputs.cache-hit != 'true'
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - if: steps.node-modules.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: ${{ steps.node-modules.outputs.cache-primary-key }}
       - name: Build the Node and Docker bundle
-        run: npm run quality:timings -- build:node
+        run: pnpm run quality:timings -- build:node
       - name: Summarize timings
         if: always()
         run: node scripts/quality/ci-summary.mjs >> "$GITHUB_STEP_SUMMARY"

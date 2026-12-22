@@ -21,11 +21,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
       - name: Install pinned Semgrep
         run: pipx install semgrep==1.179.0
       - name: Semgrep findings (same rules and targets as Security scans)
@@ -35,27 +37,28 @@ jobs:
           mkdir -p test-results/review
           semgrep scan --config .github/semgrep.yml --metrics=off --disable-version-check --json \
             --output test-results/review/semgrep.json src server worker.ts deploy/cloudflare-email-relay/src || true
-      - name: npm audit for head and base
+      - name: pnpm audit for head and base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           mkdir -p test-results/review
-          npm audit --omit=dev --json > test-results/review/audit-head.json || true
+          pnpm audit --prod --json > test-results/review/audit-head.json || true
           base_dir="$RUNNER_TEMP/base"
           mkdir -p "$base_dir/deploy/cloudflare-email-relay"
           git show "$BASE_SHA:package.json" > "$base_dir/package.json"
-          git show "$BASE_SHA:package-lock.json" > "$base_dir/package-lock.json"
+          git show "$BASE_SHA:pnpm-lock.yaml" > "$base_dir/pnpm-lock.yaml"
+          git show "$BASE_SHA:pnpm-workspace.yaml" > "$base_dir/pnpm-workspace.yaml"
           git show "$BASE_SHA:deploy/cloudflare-email-relay/package.json" > "$base_dir/deploy/cloudflare-email-relay/package.json"
-          (cd "$base_dir" && npm audit --omit=dev --package-lock-only --json) > test-results/review/audit-base.json || true
+          (cd "$base_dir" && pnpm audit --prod --json) > test-results/review/audit-base.json || true
       - name: Quality summary
-        run: npm run quality:check || true
+        run: pnpm run quality:check || true
       - name: Duplication check outcome
         run: |
           mkdir -p test-results/quality
-          if npm run quality:duplicates; then status=pass; else status=fail; fi
+          if pnpm run quality:duplicates; then status=pass; else status=fail; fi
           printf '{"status":"%s"}\n' "$status" > test-results/quality/duplicates.json
       - name: Coverage summary
-        run: npm run test:coverage || true
+        run: pnpm run test:coverage || true
       - name: Build the report
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

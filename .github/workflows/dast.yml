@@ -22,16 +22,18 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
       - name: Prepare the isolated e2e state
         run: node e2e/prepare-state.mjs
       - name: Start the dev server on port 3200
         run: |
-          npx vite dev --port 3200 --strictPort > "$RUNNER_TEMP/dev-server.log" 2>&1 &
+          pnpm exec vite dev --port 3200 --strictPort > "$RUNNER_TEMP/dev-server.log" 2>&1 &
           for _ in $(seq 1 120); do
             if curl --silent --fail --output /dev/null http://localhost:3200/login; then exit 0; fi
             sleep 3

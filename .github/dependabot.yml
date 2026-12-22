@@ -1,9 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directories:
-      - /
-      - /deploy/cloudflare-email-relay
+    directory: /
     schedule:
       interval: weekly
     cooldown:
@@ -13,7 +11,7 @@ updates:
       # eslint-config-next's react, import and jsx-a11y plugins only declare eslint <= 9.
       - dependency-name: eslint
         update-types: [version-update:semver-major]
-      # undici 7 stays until Node/Workers are tested on 8; the override follows the direct dependency ("$undici"), so it would also move miniflare.
+      # undici 7 stays until Node/Workers are tested on 8; the pnpm override pins the same range as the direct dependency, so it would also move miniflare.
       - dependency-name: undici
         update-types: [version-update:semver-major]
     groups:

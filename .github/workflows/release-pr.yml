@@ -47,6 +47,7 @@ jobs:
           else
             echo "current=true" >> "$GITHUB_OUTPUT"
           fi
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - if: steps.tip.outputs.current == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -64,10 +65,10 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
       # release:prepare renders the OpenAPI document with TypeScript and Prettier.
       - if: steps.pending.outputs.pending == 'true' && steps.node-modules.outputs.cache-hit != 'true'
-        run: npm ci --ignore-scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts
       # A failure (such as a malformed fragment) is passed on to the publish job, which reports it.
       - name: Prepare the release
         id: prepare
@@ -82,7 +83,7 @@ jobs:
           mkdir -p "$out"
           if ! node scripts/release-prepare.mjs > "$out/log.txt" 2>&1; then
             cat "$out/log.txt"
-            echo "::error::npm run release:prepare failed on main; see the log above."
+            echo "::error::pnpm run release:prepare failed on main; see the log above."
             echo "state=failed" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -146,7 +147,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
-            echo "\`npm run release:prepare\` failed on \`main\` at $MAIN_SHA, so the release pull request was not updated. Fix the changelog fragment it names in a pull request; the next push to \`main\` prepares the release again."
+            echo "\`pnpm run release:prepare\` failed on \`main\` at $MAIN_SHA, so the release pull request was not updated. Fix the changelog fragment it names in a pull request; the next push to \`main\` prepares the release again."
             echo
             echo "~~~~"
             tail -c 6000 "$RUNNER_TEMP/release/log.txt"

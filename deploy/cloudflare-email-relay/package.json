@@ -8,7 +8,7 @@
 		"dev": "wrangler dev",
 		"test": "node ../../scripts/relay-tests.mjs",
 		"typecheck": "tsc --noEmit",
-		"check": "npm run typecheck && npm test",
+		"check": "pnpm run typecheck && pnpm test",
 		"test:list": "node ../../scripts/relay-tests.mjs --list"
 	},
 	"devDependencies": {
